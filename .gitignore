@@ -9,6 +9,5 @@ build/
 *.swp
 *.swo
 **__pycache__**/
-.CLAUDE.md
 .svg
 .png
