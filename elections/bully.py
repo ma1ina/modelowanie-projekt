@@ -18,8 +18,7 @@ class BullyElection(ElectionInterface):
         node.log("Wszczynam [yellow]ELEKCJĘ (Tyran)[/]!")
         higher_nodes = [nid for nid in range(node.node_id + 1, num_nodes + 1)]
         received_ok = False
-        
-        # Pytamy tylko wyższych
+
         for h_id in higher_nodes:
             target = nodes_dict.get(h_id)
             if target and target.alive:

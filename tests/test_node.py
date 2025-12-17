@@ -116,12 +116,10 @@ class TestNode:
         node.is_leader = True
         node.leader_id = 1
         node.log = Mock()
-        
+
         initial_log_calls = node.log.call_count
         node.become_leader()
-        
-        # Jeśli już był liderem, nie powinno być dodatkowego logu
-        # (lub może być, ale stan się nie zmienia)
+
         assert node.is_leader is True
     
     def test_start_election(self, node):
@@ -129,14 +127,14 @@ class TestNode:
         node.election_algorithm.start_election = Mock()
         nodes_dict = {1: node}
         node.nodes_dict = nodes_dict
-        
+
         with patch('config.NUM_NODES', 5):
             node.start_election()
-        
+
         node.election_algorithm.start_election.assert_called_once()
         call_args = node.election_algorithm.start_election.call_args
-        assert call_args[0][0] == node  # Pierwszy argument to node
-        assert call_args[0][1] == nodes_dict  # Drugi to nodes_dict
+        assert call_args[0][0] == node
+        assert call_args[0][1] == nodes_dict
     
     @patch('nodes.node.random.choice')
     @patch('nodes.node.random.random')
@@ -144,12 +142,12 @@ class TestNode:
     @patch('config.WORK_ACTION_WEIGHTS', [('acquire', 1), ('release', 1), ('sleep', 1)])
     def test_work_acquire_success(self, mock_random, mock_choice, node):
         """Test pomyślnego zajęcia zasobu."""
-        node.log = Mock()  # Mock log to avoid issues
-        mock_choice.side_effect = ['acquire', 'A']  # Wybór akcji i zasobu
+        node.log = Mock()
+        mock_choice.side_effect = ['acquire', 'A']
         mock_random.return_value = 0.5
-        
+
         node.work()
-        
+
         assert 'A' in node.held_resources
         assert node.system_state.get_resource_holder('A') == 1
     
@@ -160,13 +158,13 @@ class TestNode:
     def test_work_acquire_already_held(self, mock_random, mock_choice, node):
         """Test: nie zajmuje zasobu który już posiada."""
         node.held_resources = ['A']
-        node.log = Mock()  # Mock log to avoid issues
+        node.log = Mock()
         mock_choice.side_effect = ['acquire', 'A']
         mock_random.return_value = 0.5
-        
+
         initial_resources = node.held_resources.copy()
         node.work()
-        
+
         assert node.held_resources == initial_resources
     
     @patch('nodes.node.random.choice')
@@ -175,13 +173,13 @@ class TestNode:
     @patch('config.WORK_ACTION_WEIGHTS', [('acquire', 1), ('release', 1), ('sleep', 1)])
     def test_work_acquire_resource_taken(self, mock_random, mock_choice, node):
         """Test: dodaje do listy oczekujących gdy zasób zajęty."""
-        node.system_state.acquire_resource('A', 2)  # Węzeł 2 ma zasób
-        node.log = Mock()  # Mock log to avoid issues
+        node.system_state.acquire_resource('A', 2)
+        node.log = Mock()
         mock_choice.side_effect = ['acquire', 'A']
         mock_random.return_value = 0.5
-        
+
         node.work()
-        
+
         assert 'A' not in node.held_resources
         assert (1, 'A') in node.system_state.waiting
     
@@ -193,12 +191,12 @@ class TestNode:
         """Test zwolnienia zasobu."""
         node.held_resources = ['A']
         node.system_state.acquire_resource('A', 1)
-        node.log = Mock()  # Mock log to avoid issues
+        node.log = Mock()
         mock_choice.side_effect = ['release', 'A']
         mock_random.return_value = 0.5
-        
+
         node.work()
-        
+
         assert 'A' not in node.held_resources
         assert node.system_state.get_resource_holder('A') is None
     
@@ -209,13 +207,13 @@ class TestNode:
     def test_work_release_no_resources(self, mock_random, mock_choice, node):
         """Test: nie zwalnia gdy nie ma zasobów."""
         node.held_resources = []
-        node.log = Mock()  # Mock log to avoid issues
+        node.log = Mock()
         mock_choice.side_effect = ['release']
         mock_random.return_value = 0.5
-        
+
         initial_state = node.system_state.resources.copy()
         node.work()
-        
+
         assert node.system_state.resources == initial_state
     
     def test_work_node_dead(self, node):
@@ -233,28 +231,25 @@ class TestNode:
     @patch('config.WORK_ACTION_WEIGHTS', [('acquire', 1), ('release', 1), ('sleep', 1)])
     def test_work_sleep_action(self, mock_random, mock_choice, node):
         """Test akcji sleep (nie wykonuje nic)."""
-        node.log = Mock()  # Mock log to avoid issues
+        node.log = Mock()
         mock_choice.return_value = 'sleep'
         mock_random.return_value = 0.5
-        
+
         initial_resources = node.held_resources.copy()
         initial_state = node.system_state.resources.copy()
-        
+
         node.work()
-        
+
         assert node.held_resources == initial_resources
         assert node.system_state.resources == initial_state
     
     def test_is_in_deadlock(self, node):
         """Test sprawdzania czy węzeł jest w deadlocku."""
-        # Węzeł nie jest w deadlocku
         assert node.is_in_deadlock() is False
-        
-        # Ustaw deadlock z węzłem 1
+
         node.system_state.set_deadlock(True, [1, 2])
         assert node.is_in_deadlock() is True
-        
-        # Węzeł nie jest w deadlocku (deadlock na innych węzłach)
+
         node.system_state.set_deadlock(True, [2, 3])
         assert node.is_in_deadlock() is False
     
@@ -264,11 +259,9 @@ class TestNode:
         node.system_state.acquire_resource('A', 1)
         node.system_state.acquire_resource('B', 1)
         node.system_state.set_deadlock(True, [1])
-        
-        # Próba zwolnienia zasobów powinna być zablokowana
+
         node.release_all_resources()
-        
-        # Zasoby powinny pozostać zajęte
+
         assert node.system_state.get_resource_holder('A') == 1
         assert node.system_state.get_resource_holder('B') == 1
         assert len(node.held_resources) == 2
@@ -283,14 +276,12 @@ class TestNode:
         node.system_state.acquire_resource('A', 1)
         node.system_state.set_deadlock(True, [1])
         node.log = Mock()
-        
+
         initial_resources = node.held_resources.copy()
         initial_state = node.system_state.resources.copy()
-        
-        # Próba wykonania pracy powinna być zablokowana
+
         node.work()
-        
-        # Stan nie powinien się zmienić
+
         assert node.held_resources == initial_resources
         assert node.system_state.resources == initial_state
     
@@ -306,11 +297,9 @@ class TestNode:
         node.log = Mock()
         mock_choice.side_effect = ['release', 'A']
         mock_random.return_value = 0.5
-        
-        # Próba zwolnienia zasobu powinna być zablokowana
+
         node.work()
-        
-        # Zasób powinien pozostać zajęty
+
         assert 'A' in node.held_resources
         assert node.system_state.get_resource_holder('A') == 1
     
@@ -322,14 +311,11 @@ class TestNode:
         node.system_state.add_waiting(1, 'C')
         node.system_state.set_deadlock(True, [1])
         node.log = Mock()
-        
-        # Rozwiąż deadlock
+
         node.resolve_deadlock_timeout()
-        
-        # Wszystkie zasoby powinny być zwolnione
+
         assert len(node.held_resources) == 0
         assert node.system_state.get_resource_holder('A') is None
         assert node.system_state.get_resource_holder('B') is None
-        # Wszystkie wpisy "czeka na" powinny być usunięte
         assert not any(w[0] == 1 for w in node.system_state.waiting)
         node.log.assert_called_once()

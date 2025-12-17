@@ -22,8 +22,8 @@ class SystemState:
         self.logs = []
         self.deadlock_detected = False
         self.deadlock_nodes = []
-        self.deadlock_start_time = None  # Wspólny czas wykrycia deadlocku dla wszystkich węzłów
-        self.deadlock_lock = threading.Lock()  # Lock do synchronizacji rozwiązywania deadlocku
+        self.deadlock_start_time = None
+        self.deadlock_lock = threading.Lock()
     
     def add_log(self, message, max_logs=14):
         """
@@ -103,17 +103,15 @@ class SystemState:
     def set_deadlock(self, detected, nodes=None):
         """
         Ustawia stan deadlocka i zarządza wspólnym czasem wykrycia deadlocku.
-        
+
         Args:
             detected: bool - czy deadlock został wykryty
             nodes: Lista ID węzłów w deadlocku
         """
         with self.deadlock_lock:
             if detected and self.deadlock_start_time is None:
-                # Deadlock został wykryty po raz pierwszy - zapisz czas
                 self.deadlock_start_time = time.time()
             elif not detected:
-                # Deadlock został rozwiązany - wyzeruj czas
                 self.deadlock_start_time = None
             self.deadlock_detected = detected
             self.deadlock_nodes = nodes or []

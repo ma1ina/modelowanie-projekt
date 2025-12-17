@@ -100,9 +100,9 @@ def get_nodes_table(system_state, nodes_dict):
     
     for i in range(1, config.NUM_NODES + 1):
         t = nodes_dict[i]
-        status = "🟢 Działa" if t.alive else "💀 AWARIA"
+        status = "Działa" if t.alive else "AWARIA"
         style_status = "green" if t.alive else "dim red"
-        role = "LIDER 👑" if t.is_leader else "Węzeł"
+        role = "LIDER" if t.is_leader else "Węzeł"
         if not t.alive:
             role = "-"
         style_role = "bold gold1" if t.is_leader else "white"

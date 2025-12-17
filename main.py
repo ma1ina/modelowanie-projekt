@@ -26,27 +26,21 @@ def create_election_algorithm():
 
 def main():
     """Główna funkcja inicjalizująca i uruchamiająca system."""
-    # Tworzenie algorytmu elekcji
     election_algorithm = create_election_algorithm()
-    
-    # Inicjalizacja stanu systemu
+
     system_state = SystemState(config.RESOURCES)
-    
-    # Tworzenie węzłów
+
     nodes_dict = {}
     for i in range(1, config.NUM_NODES + 1):
         node = Node(i, election_algorithm, system_state, nodes_dict)
         nodes_dict[i] = node
-    
-    # Aktualizacja referencji do słownika węzłów (po utworzeniu wszystkich)
+
     for node in nodes_dict.values():
         node.nodes_dict = nodes_dict
-    
-    # Uruchomienie wątków węzłów
+
     for node in nodes_dict.values():
         node.start()
-    
-    # Uruchomienie GUI
+
     run_gui(system_state, nodes_dict, election_algorithm)
 
 

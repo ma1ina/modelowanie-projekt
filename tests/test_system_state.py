@@ -32,10 +32,9 @@ class TestSystemState:
         """Test próby zajęcia już zajętego zasobu."""
         state = SystemState(['A', 'B'])
         state.acquire_resource('A', 1)
-        
-        # Próba zajęcia przez inny węzeł
+
         assert state.acquire_resource('A', 2) is False
-        assert state.resources['A'] == 1  # Nadal węzeł 1
+        assert state.resources['A'] == 1
     
     def test_release_resource_success(self):
         """Test zwolnienia zasobu przez właściciela."""
@@ -49,15 +48,15 @@ class TestSystemState:
         """Test próby zwolnienia zasobu przez nie-właściciela."""
         state = SystemState(['A', 'B'])
         state.acquire_resource('A', 1)
-        state.release_resource('A', 2)  # Węzeł 2 próbuje zwolnić
-        
-        assert state.resources['A'] == 1  # Nadal węzeł 1
-    
+        state.release_resource('A', 2)
+
+        assert state.resources['A'] == 1
+
     def test_release_resource_not_held(self):
         """Test zwolnienia już wolnego zasobu."""
         state = SystemState(['A', 'B'])
-        state.release_resource('A', 1)  # Zasób już wolny
-        
+        state.release_resource('A', 1)
+
         assert state.resources['A'] is None
     
     def test_get_resource_holder(self):
@@ -80,8 +79,8 @@ class TestSystemState:
         """Test: nie dodaje duplikatu do listy oczekujących."""
         state = SystemState(['A', 'B'])
         state.add_waiting(1, 'A')
-        state.add_waiting(1, 'A')  # Duplikat
-        
+        state.add_waiting(1, 'A')
+
         assert state.waiting.count((1, 'A')) == 1
         assert len(state.waiting) == 1
     
@@ -104,9 +103,9 @@ class TestSystemState:
         state.add_waiting(1, 'A')
         state.add_waiting(1, 'B')
         state.add_waiting(2, 'A')
-        
-        state.remove_waiting(1)  # Bez podania zasobu
-        
+
+        state.remove_waiting(1)
+
         assert (1, 'A') not in state.waiting
         assert (1, 'B') not in state.waiting
         assert (2, 'A') in state.waiting
@@ -123,13 +122,11 @@ class TestSystemState:
         """Test ograniczenia liczby logów."""
         state = SystemState(['A'])
         max_logs = 5
-        
-        # Dodaj więcej logów niż limit
+
         for i in range(10):
             state.add_log(f"Message {i}", max_logs=max_logs)
-        
+
         assert len(state.logs) == max_logs
-        # Najstarsze logi powinny być usunięte
         assert "Message 0" not in state.logs
         assert "Message 9" in state.logs[-1]
     
@@ -154,8 +151,7 @@ class TestSystemState:
         """Test: set_deadlock ustawia czas wykrycia deadlocku."""
         import time
         state = SystemState(['A'])
-        
-        # Pierwsze wykrycie deadlocku powinno ustawić czas
+
         state.set_deadlock(True, [1, 2])
         assert state.deadlock_start_time is not None
         assert isinstance(state.deadlock_start_time, float)
@@ -174,14 +170,12 @@ class TestSystemState:
         """Test: wielokrotne wywołania set_deadlock(True) nie resetują czasu."""
         import time
         state = SystemState(['A'])
-        
+
         state.set_deadlock(True, [1, 2])
         first_time = state.deadlock_start_time
-        
-        # Krótkie opóźnienie
+
         time.sleep(0.01)
-        
-        # Drugie wywołanie nie powinno zmienić czasu
+
         state.set_deadlock(True, [1, 2, 3])
         assert state.deadlock_start_time == first_time
     

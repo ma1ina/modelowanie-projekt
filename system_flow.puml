@@ -1,0 +1,277 @@
+@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 2
+skinparam ActivityBackgroundColor #E8F4F8
+skinparam ActivityBorderColor #2C3E50
+
+title Przepływ Działania Systemu - Leader Election & Deadlock Detection
+
+|Inicjalizacja|
+start
+:Uruchomienie main.py;
+note right
+  Punkt wejścia systemu
+end note
+
+:Wczytanie konfiguracji (config.py);
+note right
+  - Liczba węzłów (NUM_NODES)
+  - Zasoby (RESOURCES)
+  - Algorytm elekcji (BULLY/RING)
+  - Prawdopodobieństwa awarii/odzyskania
+  - Timeouty
+end note
+
+:Utworzenie algorytmu elekcji
+(BullyElection lub RingElection);
+
+:Inicjalizacja SystemState
+z listą zasobów;
+note right
+  Centralna struktura danych:
+  - resources: {zasób: właściciel}
+  - waiting: [(węzeł, zasób)]
+  - deadlock_detected, deadlock_nodes
+  - logs
+end note
+
+:Utworzenie węzłów (1..NUM_NODES);
+:Uruchomienie wątków węzłów;
+:Uruchomienie GUI;
+
+|Wątek Węzła (Node Thread)|
+repeat
+
+  :Czekaj losowy czas
+  (SLEEP_INTERVAL);
+
+  if (Węzeł żywy?) then (tak)
+
+    partition "Sprawdzenie Deadlocku" {
+      if (Węzeł w deadlocku?) then (tak)
+        :Węzeł zablokowany!;
+        note right
+          Węzeł nie może:
+          - Wykonywać pracy
+          - Zwalniać zasobów
+          - Uczestniczyć w elekcji
+        end note
+
+        :Sprawdź timeout deadlocku;
+        if (DEADLOCK_TIMEOUT minął?) then (tak)
+          :Synchronizacja z lock'iem;
+          :Zwolnij wszystkie zasoby;
+          :Usuń z listy oczekujących;
+          :Wyzeruj stan deadlocku
+          (pierwszy węzeł);
+          note right
+            Wszystkie węzły w deadlocku
+            jednocześnie zwalniają zasoby
+          end note
+        else (nie)
+          :Pozostań zablokowany;
+        endif
+
+        stop
+
+      else (nie)
+
+        partition "Sprawdzenie Lidera" {
+          if (Jestem liderem?) then (nie)
+            if (Lider istnieje?) then (tak)
+              if (Lider żyje?) then (nie)
+                :Log: "Lider nie odpowiada";
+                :Rozpocznij elekcję;
+
+                |Algorytm Elekcji|
+                if (Typ algorytmu?) then (BULLY)
+
+                  partition "Bully Election" {
+                    :Znajdź węzły o wyższym ID;
+                    if (Są węzły o wyższym ID
+                    i są żywe?) then (tak)
+                      :Czekaj - wyższe węzły
+                      powinny wziąć kontrolę;
+                    else (nie)
+                      :Zostań liderem!;
+                      :Broadcast coordinator
+                      do wszystkich węzłów;
+                      :Ustaw leader_id
+                      dla wszystkich;
+                    endif
+                  }
+
+                else (RING)
+
+                  partition "Ring Election" {
+                    :Utwórz listę aktywnych węzłów
+                    (przejdź po pierścieniu);
+                    :Znajdź węzeł o najwyższym ID;
+                    if (Mam najwyższe ID?) then (tak)
+                      :Zostań liderem!;
+                      :Broadcast coordinator
+                      do wszystkich węzłów;
+                    else (nie)
+                      :Zaktualizuj leader_id;
+                    endif
+                  }
+
+                endif
+
+                |Wątek Węzła (Node Thread)|
+
+              else (tak)
+              endif
+            else (nie)
+              :Rozpocznij elekcję;
+            endif
+          else (tak)
+          endif
+        }
+
+        partition "Wykonanie Pracy (work)" {
+          :Losuj akcję:
+          - acquire (zajmij zasób)
+          - release (zwolnij zasób)
+          - sleep (czekaj);
+
+          if (Akcja = acquire?) then (tak)
+            :Wybierz losowy zasób;
+            if (Już posiadam zasób?) then (tak)
+              stop
+            else (nie)
+              :Sprawdź właściciela zasobu;
+              if (Zasób wolny?) then (tak)
+                :Zajmij zasób
+                (system_state.acquire_resource);
+                :Dodaj do held_resources;
+                :Usuń z listy waiting;
+                :Log: "Zająłem zasób";
+              else (nie)
+                :Dodaj do listy oczekujących
+                (system_state.add_waiting);
+                :Log: "Czekam na zasób";
+              endif
+            endif
+
+          elseif (Akcja = release?) then (tak)
+            if (Mam jakieś zasoby?) then (tak)
+              :Wybierz losowy zasób
+              z held_resources;
+              :Zwolnij zasób
+              (system_state.release_resource);
+              :Usuń z held_resources;
+              :Log: "Zwolniłem zasób";
+
+              :Automatyczne przydzielenie
+              do oczekującego węzła;
+              note right
+                Jeśli ktoś czeka na ten zasób:
+                - Znajdź pierwszego oczekującego
+                - Przydziel mu zasób
+                - Usuń z waiting
+              end note
+            else (nie)
+            endif
+
+          else (sleep)
+            :Czekaj;
+          endif
+        }
+
+        partition "Symulacja Awarii" {
+          if (Losowanie < FAILURE_PROBABILITY?) then (tak)
+            :Wywołaj die();
+            :alive = False;
+            :is_leader = False;
+            :Zwolnij wszystkie zasoby;
+            :Log: "AWARIA! Proces padł";
+          else (nie)
+          endif
+        }
+
+      endif
+    }
+
+  else (nie - węzeł martwy)
+
+    partition "Próba Odzyskania" {
+      if (Losowanie < RECOVERY_PROBABILITY?) then (tak)
+        :Wywołaj recover();
+        :alive = True;
+        :Log: "WSTAŁ Z MARTWYCH";
+        :Rozpocznij elekcję
+        (re-elekcja lub dołączenie);
+      else (nie)
+      endif
+    }
+
+  endif
+
+repeat while (running = True?) is (tak)
+->KeyboardInterrupt lub stop;
+stop
+
+|GUI/Deadlock Detection|
+fork
+  :Buduj graf oczekiwań
+  (wait-for graph);
+  note right
+    Dla każdego (węzeł, zasób) w waiting:
+    - Znajdź właściciela zasobu
+    - Dodaj krawędź: węzeł → właściciel
+
+    Przykład:
+    P1 czeka na A (ma go P2)
+    P2 czeka na B (ma go P3)
+    P3 czeka na A (ma go P1)
+    → Cykl: P1→P2→P3→P1
+  end note
+
+  :Wykryj cykle używając
+  NetworkX simple_cycles;
+
+  if (Znaleziono cykle?) then (tak)
+    :Wyodrębnij węzły w cyklach;
+    :system_state.set_deadlock(
+    True, deadlock_nodes);
+    :Ustaw deadlock_start_time;
+    :GUI: Wyświetl czerwony nagłówek
+    "DEADLOCK DETECTED!";
+  else (nie)
+    :system_state.set_deadlock(
+    False, []);
+    :Wyczyść deadlock_start_time;
+  endif
+
+fork again
+  :Aktualizuj tabelę węzłów;
+  note right
+    Dla każdego węzła:
+    - Status (żywy/martwy)
+    - Rola (lider/węzeł)
+    - Trzymane zasoby
+    - Oczekiwane zasoby
+    - Podświetl węzły w deadlocku
+  end note
+
+fork again
+  :Aktualizuj tabelę zasobów;
+  note right
+    Dla każdego zasobu:
+    - Nazwa zasobu
+    - Właściciel lub "FREE"
+  end note
+
+fork again
+  :Wyświetl logi
+  (ostatnie MAX_LOGS wpisów);
+end fork
+
+:Renderuj GUI
+co REFRESH_RATE (1 sek);
+
+@enduml

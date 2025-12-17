@@ -1,0 +1,82 @@
+@startuml
+!theme plain
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam ArrowColor #2C3E50
+skinparam ArrowThickness 2
+
+title System State Visualization Flow
+
+|Main Thread|
+start
+:Initialize Console & Layout;
+note right
+  Layout structure:
+  - Header (3 lines)
+  - Body (Nodes | Resources)
+  - Logs (16 lines)
+end note
+
+:Start Live Rendering
+(refresh_per_second=4);
+
+|GUI Loop|
+repeat
+
+  :Wait REFRESH_RATE\n(1 second);
+
+  partition "Deadlock Detection" {
+    :Build Wait-for Graph\nusing NetworkX;
+    note right
+      For each (node, resource) in waiting:
+      - Get resource holder
+      - Add edge: waiting_node → holder
+    end note
+
+    :Detect Cycles\nnx.simple_cycles(G);
+
+    if (Cycles found?) then (yes)
+      :Extract nodes in cycles;
+      :system_state.set_deadlock(\nTrue, deadlock_nodes);
+    else (no)
+      :system_state.set_deadlock(\nFalse, []);
+    endif
+  }
+
+  partition "Update Components" {
+    |Header|
+    :get_header();
+    if (deadlock_detected?) then (yes)
+      :Red blinking header\n"DEADLOCK DETECTED!";
+    else (no)
+      :Blue header with\nalgorithm name;
+    endif
+
+    |Nodes Table|
+    :get_nodes_table();
+    :For each node (1..NUM_NODES):
+    - Status (alive/dead)
+    - Role (leader/node)
+    - Held resources
+    - Waiting for resources
+    - Highlight deadlocked nodes;
+
+    |Resources Table|
+    :get_resources_table();
+    :For each resource:
+    - Resource name
+    - Holder (if any) or "FREE";
+
+    |Logs Panel|
+    :Get last logs from\nsystem_state.logs;
+    :Display latest MAX_LOGS\nentries;
+  }
+
+  :Render to terminal\nvia Rich Live;
+
+repeat while (Running?) is (yes)
+->KeyboardInterrupt;
+:Cleanup & Exit;
+stop
+
+@enduml
